@@ -26,12 +26,15 @@ const CompanionCard = ({
 }: CompanionCardProps) => {
   const pathname = usePathname();
   const handleBookmark = async () => {
+    console.log(bookmarked)
+    
     if (bookmarked) {
       await removeBookmark(id, pathname);
     } else {
       await addBookmark(id, pathname);
     }
   };
+
   return (
     <article className="companion-card" style={{ backgroundColor: color }}>
       <div className="flex justify-between items-center">

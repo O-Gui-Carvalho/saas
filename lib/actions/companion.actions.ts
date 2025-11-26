@@ -19,6 +19,7 @@ export const createCompanion = async (formData: CreateCompanion) => {
 }
 
 export const getAllCompanions = async ({ limit = 10, page = 1, subject, topic }: GetAllCompanions) => {
+    const { userId } = await auth(); // Pegar o usuário atual
     const supabase = createSupabaseClient();
 
     let query = supabase.from('companions').select();
@@ -38,7 +39,25 @@ export const getAllCompanions = async ({ limit = 10, page = 1, subject, topic }:
 
     if(error) throw new Error(error.message);
 
-    return companions;
+    // Se não houver usuário logado, retorna companions sem bookmarks
+    if (!userId) {
+        return companions?.map(c => ({ ...c, bookmarked: false })) || [];
+    }
+
+    // Buscar todos os bookmarks do usuário atual
+    const { data: bookmarks } = await supabase
+        .from('bookmarks')
+        .select('companion_id')
+        .eq('user_id', userId);
+
+    // Criar um Set com os IDs dos companions bookmarked para lookup rápido
+    const bookmarkedIds = new Set(bookmarks?.map(b => b.companion_id) || []);
+
+    // Adicionar a propriedade bookmarked a cada companion
+    return companions?.map(companion => ({
+        ...companion,
+        bookmarked: bookmarkedIds.has(companion.id)
+    })) || [];
 }
 
 export const getCompanion = async (id: string) => {
@@ -104,7 +123,19 @@ export const getUserCompanions = async (userId: string) => {
 
     if(error) throw new Error(error.message);
 
-    return data;
+    // Buscar bookmarks do usuário
+    const { data: bookmarks } = await supabase
+        .from('bookmarks')
+        .select('companion_id')
+        .eq('user_id', userId);
+
+    const bookmarkedIds = new Set(bookmarks?.map(b => b.companion_id) || []);
+
+    // Adicionar propriedade bookmarked
+    return data?.map(companion => ({
+        ...companion,
+        bookmarked: bookmarkedIds.has(companion.id)
+    })) || [];
 }
 
 export const newCompanionPermissions = async () => {
